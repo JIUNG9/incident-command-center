@@ -59,6 +59,9 @@ importers = [
   "httpx>=0.27",
   "slack-sdk>=3.27",
   "pyyaml>=6.0",
+  # The chat_api tests drive the FastAPI app through TestClient (needs httpx).
+  "fastapi>=0.110",
+  "httpx>=0.27",
 ]
 chat-api = [
   # FastAPI service for v1+ browser chat UI
@@ -94,6 +97,9 @@ dev = [
   # The importer tests import these; CI installs only [dev,rag].
   "slack-sdk>=3.27",
   "pyyaml>=6.0",
+  # The chat_api tests drive the FastAPI app through TestClient (needs httpx).
+  "fastapi>=0.110",
+  "httpx>=0.27",
 ]
 all = [
   "vigil-devsecops[rag,listen,importers,chat-api,mttd,war,client-agent,dev]",
