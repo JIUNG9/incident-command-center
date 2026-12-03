@@ -1,89 +1,125 @@
 # incident-command-center  *(formerly **Vigil**, formerly **teammate**)*
 
-> **A self-hosted AI incident command center.** Reliability ops, not chat. A git-backed corpus that auto-imports Jira / Confluence / GitHub / Slack, an incident API with a war-room state machine, and a postmortem drafter. Engineers' Claude Code reads the brain locally. Private-VPC, no SaaS, no per-seat fee.
+> A self-hosted incident API with a war-room state machine, a git-backed incident corpus that humans ratify, and a postmortem drafter. It runs inside your network and needs no SaaS account.
 
 [![CI](https://github.com/JIUNG9/incident-command-center/actions/workflows/ci.yml/badge.svg)](https://github.com/JIUNG9/incident-command-center/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/vigil-devsecops.svg)](https://pypi.org/project/vigil-devsecops/)
 [![Python](https://img.shields.io/pypi/pyversions/vigil-devsecops.svg)](https://pypi.org/project/vigil-devsecops/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## 30-second quickstart
+## What it does
+
+The project has three parts. Each part keeps a person in the decision.
+
+| Part | What it does | Code |
+|---|---|---|
+| War-room state machine | Tracks an incident through `triage`, `open`, `active`, `resolved` and `dismissed`. A move that the table below does not allow returns HTTP 409. | `src/vigil/war/` |
+| Incident corpus | A private git repo of markdown. Importers copy Jira, Confluence, GitHub and Slack content into `archive/<source>/` with secrets redacted. Engineers search it with `vigil ask`, and Claude Code reads it as files. | `src/vigil/importers/`, `src/vigil/rag/` |
+| Postmortem drafter | When an incident reaches `resolved`, it builds a markdown draft from the timeline and the pre-loaded panels. It creates a Confluence page with status `draft`. It never publishes. | `src/vigil/war/postmortem.py` |
+
+The model may propose and may not decide. Embeddings and postmortem drafts are the only jobs the self-hosted LLM does. Anomaly prediction is off by default. Autonomous remediation does not exist. The job-by-job gates are in [`docs/llm-role-tiers.md`](docs/llm-role-tiers.md).
+
+## War-room state machine
+
+An incident is created from one of three sources. `auto` comes from the MTTD detector. `eng` comes from an engineer's `/war` Slack command. `cs` comes from a `/war-report` Slack command by customer support. A `cs` incident starts in `triage` and waits for on-call to confirm it. The other two start in `open`.
+
+| From | Allowed next states |
+|---|---|
+| `triage` | `open`, `dismissed` |
+| `open` | `active`, `resolved`, `dismissed` |
+| `active` | `resolved` |
+| `resolved` | none |
+| `dismissed` | none |
+
+`resolved` and `dismissed` are final. A recurrence is a new incident, so `resolved_at` and the postmortem are written once.
+
+`POST /incident/<id>/transition` checks the table inside a single SQL `UPDATE ... WHERE state = ANY(...)`. Two racing requests cannot both pass a stale read. The responses are:
+
+| Case | HTTP status |
+|---|---|
+| Unknown `target_state` | 400 |
+| Unknown incident id | 404 |
+| Move not in the table | 409 |
+| No `POSTGRES_DSN` or no `psycopg` | 503 |
+
+Every accepted move writes a `state_change` row to `incident_events`. The same table holds chat and client-agent events, and `GET /incident/<id>` returns the latest 200 of them. The routes are listed at the top of [`src/vigil/war/api.py`](src/vigil/war/api.py). The Postgres schema is in [`examples/k8s/war-api/postgres-schema.sql`](examples/k8s/war-api/postgres-schema.sql).
+
+## Incident corpus
+
+The corpus is a private git repo, called the brain. Layout and rules:
+
+- `vigil import jira|confluence|github|slack|all` writes markdown with a standard frontmatter to `archive/<source>/`. Each run is incremental and uses a per-source watermark. Content is redacted before it is written. See [`docs/IMPORT.md`](docs/IMPORT.md).
+- Runbooks, decisions and notes are plain markdown in `docs/`, `knowledge/` and `.claude/`. People change them through normal pull requests.
+- `vigil ask` retrieves from the brain with `sqlite-vec` and Ollama, and cites the source file for each claim. It answers "I don't know" below a score threshold. See [`docs/CONFIDENCE.md`](docs/CONFIDENCE.md).
+- `vigil sync` and the agent routines stage drafts under `pending-imports/`. A person turns a draft into a pull request. Nothing changes the brain on its own.
+
+Engineers can also clone the brain to `~/.vigil/brain` with the shell scripts in [`clients/local-agent/`](clients/local-agent/README.md). Claude Code then reads it as local files and needs no API call.
+
+## Postmortem drafter
+
+`resolve` and a `transition` to `resolved` both start `draft_postmortem` in the background. It does four things:
+
+1. Reads the timeline from `incident_events` and the panels from `incident_preload` (candidate causes, actions, similar incidents).
+2. Writes a markdown draft titled `POSTMORTEM (DRAFT)`, with Summary, Timeline, Candidate root causes, Action items, Lessons and Related sections.
+3. Creates a Confluence page with `status: draft` under the parent page you configure.
+4. Skips step 3 and only logs a warning if `CONFLUENCE_BASE_URL`, `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `POSTMORTEM_SPACE_ID` or `POSTMORTEM_PARENT_ID` is missing.
+
+An engineer edits and publishes the page. The Lessons section is left as a placeholder for the engineer to fill in.
+
+## Quickstart
 
 ```
 pip install vigil-devsecops
-vigil setup          # walk-through: point at your Slack + git repo + on-call schedule
+vigil scaffold ~/team-brain --team-name "<your-team>"   # team lead, once
+cd ~/team-brain && vigil init                             # each engineer, once per laptop
 vigil ask "How do I rotate the auth-server EKS node group safely?"
 ```
 
-That's it. The first run clones a template brain repo into `~/.vigil/brain`, drops a brain-pulse cron entry that refreshes it every hour, and gives you the `vigil ask` CLI. Your existing Claude Code session — if you have one — automatically reads the brain repo via the `~/.claude/CLAUDE.md` rule that `vigil setup` writes.
+`vigil init` indexes the brain into `.vigil-cache/vault.sqlite`. `vigil ask` needs Ollama running locally (see Flow B below). The war-room API needs the `war` extra, a Postgres database and `POSTGRES_DSN`.
 
-**What you get in the first 5 minutes**
+> **About the rename**: the project was **teammate** (v0.10 to v4.0.0), **Vigil** from 5.0.0, and is **incident-command-center** since 2026-08. Repo history: `JIUNG9/teammate`, `JIUNG9/vigil`, `JIUNG9/devsecops-command-center`, `JIUNG9/incident-command-center`. GitHub redirects the old URLs. The CLI is still `vigil`, the PyPI package is still `vigil-devsecops`, and the legacy `TEAMMATE_*` environment variables still work (see Configuration). The rename story is in [docs/series-7/](docs/series-7/).
 
-| What | Where it lands |
-|---|---|
-| Local search over your runbooks, ADRs, and past Slack threads | `vigil ask "..."` |
-| Morning brief: what changed in the brain overnight, what you on-call'd through | `vigil pulse` |
-| Pre-baked watchlists for SigNoz-style anomalies | `~/.vigil/brain/watchlist/*.yaml` |
-| One-line CI hook to flag risky Terraform plans before apply | `vigil impact preview <plan>` |
+## Design notes
 
-> **About the rename**: this project was originally **teammate** (v0.10 → v4.0.0), shipped as **Vigil** from 5.0.0, and is now **incident-command-center** (2026-08) — the name finally says what it does. Repo history: `JIUNG9/teammate` -> `JIUNG9/vigil` -> `JIUNG9/devsecops-command-center` -> `JIUNG9/incident-command-center`; GitHub redirects all old URLs. Interface names are stable for compatibility: the CLI is still `vigil`, the PyPI package is still `vigil-devsecops`, and legacy `TEAMMATE_*` env vars are preserved. The story of the rename — and what we cut to get to v5 — is in [docs/series-7/](docs/series-7/).
-
-## What Vigil is
-
-A DevSecOps command center for teams that don't want to put their reliability data in someone else's cloud. Two surfaces:
-
-| Surface | What it does | Who uses it |
-|---|---|---|
-| **Incident API** | War-room state machine, MTTD rules, MTTR timeline and postmortem drafting. The web dashboard that used to sit on top of it was removed because it did not build (see CHANGELOG). | The team and on-call, through the API and Slack |
-| **Local sync agent** | A 30-line shell script that clones your team brain repo to `~/.vigil/brain` and `git pull --rebase`s every 60 min. Your existing Claude Code session reads from there directly, no API call needed. | Every engineer on their laptop |
-
-### Three layers, one source of truth
+### Layers
 
 ```
             ┌──────────────────────────────────────────┐
             │  Layer 0 — Brain (private git repo)      │
-            │                                          │
             │  archive/{jira,confluence,github,slack}/ │
-            │  (auto-imported every 3 h)               │
             │  docs/runbooks/ knowledge/ decisions/    │
             │  watchlist/*.yaml (MTTD rules)           │
             └─────┬─────────────────────────────┬──────┘
-                  │ git pull (cluster, 5 min)    │ git pull (laptop, 60 min)
+                  │ git pull (cluster)           │ git pull (laptop)
                   ▼                              ▼
    ┌──────────────────────────────┐   ┌────────────────────────────┐
    │  Layer 1 — Cluster (in-VPC)  │   │  Layer 2 — Engineer laptop │
-   │                              │   │                            │
    │  Qdrant + Ollama             │   │  ~/.vigil/brain (markdown) │
    │  Indexer (single writer)     │   │  Claude Code reads it      │
    │  Incident API                │   │  via ~/.claude/CLAUDE.md   │
-   │  war-api (MTTR)              │   │  Optional: vigil-incident  │
-   │  Postgres (incident state)   │   │   client-agent (off by     │
-   │  SigNoz APM (existing)       │   │   default; opt-in per inc) │
+   │  war-api (MTTR)              │   │  Optional: client-agent    │
+   │  Postgres (incident state)   │   │  (off by default)          │
    └──────────────────────────────┘   └────────────────────────────┘
 ```
 
-Trust flows one way: Layer 2 → 1 → 0. A compromised laptop can poison one war-room timeline but can't tamper with the corpus or the index.
+Trust flows one way: Layer 2 to 1 to 0. A compromised laptop can add events to one war-room timeline. It cannot change the corpus or the index.
 
-### Why this and not chat-based brains?
+### Why there is no chat panel
 
-We had a chat panel in v4 (then named *teammate*). Engineers ignored it. They already had Claude Code open; context-switching to a browser tab for a *query* didn't add value. v5 cut the chat tab and re-allocated the engineer-facing surface:
+Version 4 (then named *teammate*) had a browser chat panel. Engineers did not use it, because they already had Claude Code open. Version 5 removed it:
 
-- **Collective views** (oncall, severity, SLO burn) → the incident API
-- **Individual reasoning** (an engineer asking "what runbook covers this") → local Claude Code reading `~/.vigil/brain` directly
+- Shared views (on-call, severity, SLO burn) belong to the incident API.
+- One engineer's question ("which runbook covers this") is answered by local Claude Code reading `~/.vigil/brain`.
 
-The brain repo is the same in both. The surfaces are different.
+The brain repo is the same for both. Only the access path differs.
 
-## What the local LLM is (and isn't) for
+### What the self-hosted LLM does not do
 
-Vigil treats the self-hosted LLM as a component on a trust ladder, not a brain. It is trusted for exactly two jobs: **embeddings** — turning a symptom into a vector for similarity search, which is deterministic-feeling and fast — and **draft generation** — producing postmortem drafts that are pushed as `DRAFT` and never auto-published, so a human always ratifies before anything becomes canonical.
+- It is not a central chat UI (see above).
+- It does not predict anomalies. That layer stays behind a disabled flag, because its false positives cost on-call trust. See [`docs/llm-role-tiers.md`](docs/llm-role-tiers.md).
+- It does not remediate on its own. Any remediation needs an SLO budget check and a human approval.
 
-It is deliberately *not* used for:
-
-- **A central chat UI.** Removed in v5 (see *Why this and not chat-based brains?* above) — engineers won't context-switch to a website mid-incident. A local-sync agent replaces it: your existing tooling reads the brain as files.
-- **LLM anomaly prediction.** Kept behind a disabled flag. Prediction's false-positive rate burns on-call trust faster than it saves toil.
-- **Autonomous remediation.** Never without SLO budget gates and human approval.
-
-The rule: **the model may propose; it may never decide.** Everything it touches is either deterministic or human-ratified. The full mapping of job → engine → trust level → gate is in [`docs/llm-role-tiers.md`](docs/llm-role-tiers.md). The same provenance-over-model principle scopes retrieval across a mixed engineering/business corpus — see [`docs/domain-routing.md`](docs/domain-routing.md).
+[`docs/domain-routing.md`](docs/domain-routing.md) applies the same rule to retrieval: the domain of a document comes from its provenance, not from the model.
 
 ---
 
@@ -149,7 +185,7 @@ The bundled `.github/workflows/brain-ci.yml` does three things on every push to 
 
 - Lints all markdown files (markdownlint).
 - Verifies internal markdown links resolve.
-- Builds the sqlite-vec index in CI and attaches it as a Release artifact when you tag a version. Engineers can `vigil index pull` to skip local re-embedding.
+- Builds a keyword-only sqlite-vec index (no embeddings, CI has no Ollama) and attaches it to the GitHub Release on tags and on a weekly schedule. There is no `vigil` command that downloads it; download the file from the Release page.
 
 If you tag your first release:
 
@@ -158,7 +194,7 @@ git tag v0.1.0
 git push --tags
 ```
 
-The workflow runs, builds `team-brain-index.sqlite`, attaches it to the GitHub Release. New hires download it instead of re-embedding locally — saves ~5 minutes on first setup.
+The workflow runs, builds `team-brain-index.sqlite` and attaches it to the GitHub Release. The file holds keyword search data only, so `vigil init` still builds embeddings locally.
 
 **5. Tell your team to clone it.**
 
@@ -493,7 +529,7 @@ Slack workspace ──WebSocket (outbound)──▶ vigil-event-listener
 
 ```bash
 # Install with Socket Mode dependencies
-pip install 'vigil[listen]'
+pip install 'vigil-devsecops[listen]'
 
 # Set tokens once (see docs/SOCKET-MODE.md for Slack app setup)
 export SLACK_APP_TOKEN="xapp-..."
@@ -651,7 +687,7 @@ vigil/
   .github/workflows/
     ci.yml
     oss-hygiene.yml
-  tests/                     ← 24 passing tests
+  tests/                     ← pytest suite
   docs/
     OSS_HYGIENE.md
     QUICKSTART.md
