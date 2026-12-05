@@ -11,6 +11,9 @@
 - The sample manifests, configs and apps under `examples/` used the old `teammate` names for namespaces (`teammate-agent`, `teammate`), Deployments, ServiceAccounts, Secrets, labels, paths (`/etc/teammate/brain`, `/tmp/teammate-heartbeat`), the SSM parameter (`/teammate/github_pat`) and the `TEAMMATE_*` variables. They now use `vigil` and `VIGIL_*`, matching what `src/` reads (`vigil.chat_api.main`, `/tmp/vigil-heartbeat`, `.vigil/config.toml`, `.vigil-adapter.toml`). Copies of the old examples need the same renames; the SSM parameter and the browser-stored web-app settings (`teammate.source_weights`, `teammate.score_floor`, now `vigil.*`) must be renamed or recreated by hand.
 - The config dataclass `TeammateConfig` is now `VigilConfig` (`vigil.config`, no alias). `docs/series-7/` keeps the old name on purpose: it is a dated write-up of the project as `teammate`.
 
+### Fixed
+- The Confluence importer no longer loses content. A `code` or `noformat` macro keeps its code (the CDATA body was stripped as a tag, leaving an empty fence), and `<` and `&` inside it stay as written. `info`, `note`, `warning`, `tip` and `panel` macros keep their text and drop their title parameter. An `<ac:image>` with an `<ri:attachment>` child becomes `![image](file)`. Other macros are still dropped, and a macro nested inside another macro is still not handled. Pages imported before this change keep the old output until they are imported again.
+
 ### Removed
 - The last K-ISMS-P / KISA references. The compliance catalogs were deleted earlier; the `vigil ask` system prompt still told the model to treat Korean compliance terms as first-class and to cite control IDs, and the `vigil.rag` docstring still described a compliance vault. Both now describe the incident, runbook and postmortem brain. The empty `catalogs/` folder is gone.
 - The `teammate` back-compat import shim (`src/teammate/`) and its test. Nothing in the repo imported it.

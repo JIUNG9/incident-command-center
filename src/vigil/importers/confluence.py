@@ -149,11 +149,29 @@ def _confluence_storage_to_markdown(html: str) -> str:
 
     s = html
 
+    # Code blocks are set aside under a placeholder so the tag stripping and
+    # entity decoding below cannot touch the code (a "<div>" in a snippet is
+    # text, not markup).
+    blocks: list[str] = []
+
+    def _stash_code(m: re.Match[str]) -> str:
+        inner = m.group("inner")
+        cdata = re.search(r"<!\[CDATA\[(.*?)\]\]>", inner, flags=re.S)
+        code = cdata.group(1) if cdata else _strip_tags(inner)
+        blocks.append(code.strip("\n"))
+        return f"\n\x00CODE{len(blocks) - 1}\x00\n"
+
     # Custom Confluence macros — keep their text, drop the wrapper
+    s = re.sub(r"<ac:structured-macro[^>]*name=\"(?:code|noformat)\"[^>]*>(?P<inner>.*?)</ac:structured-macro>",
+               _stash_code, s, flags=re.S)
     s = re.sub(r"<ac:rich-text-body>(.*?)</ac:rich-text-body>", r"\1", s, flags=re.S)
-    s = re.sub(r"<ac:structured-macro[^>]*name=\"(?P<n>code|noformat)\"[^>]*>(?P<inner>.*?)</ac:structured-macro>",
-               lambda m: f"\n```\n{_strip_tags(m.group('inner'))}\n```\n", s, flags=re.S)
+    # Panels carry prose: keep the body, drop the macro's own parameters (title, icon).
+    s = re.sub(r"<ac:structured-macro[^>]*name=\"(?:info|note|warning|tip|panel)\"[^>]*>(.*?)</ac:structured-macro>",
+               lambda m: re.sub(r"<ac:parameter[^>]*>.*?</ac:parameter>", "", m.group(1), flags=re.S),
+               s, flags=re.S)
     s = re.sub(r"<ac:structured-macro[^>]*>.*?</ac:structured-macro>", "", s, flags=re.S)
+    s = re.sub(r"<ac:image[^>]*>\s*<ri:attachment[^>]*ri:filename=\"([^\"]+)\"[^>]*/>\s*</ac:image>",
+               r"![image](\1)", s, flags=re.S)
     s = re.sub(r"<ac:image[^>]*ri:filename=\"([^\"]+)\"[^>]*/?>", r"![image](\1)", s)
 
     # Standard HTML
@@ -179,6 +197,7 @@ def _confluence_storage_to_markdown(html: str) -> str:
     s = (s.replace("&amp;", "&").replace("&lt;", "<")
          .replace("&gt;", ">").replace("&quot;", '"')
          .replace("&#39;", "'").replace("&nbsp;", " "))
+    s = re.sub(r"\x00CODE(\d+)\x00", lambda m: f"```\n{blocks[int(m.group(1))]}\n```", s)
     s = re.sub(r"\n{3,}", "\n\n", s)
     return s.strip()
 
