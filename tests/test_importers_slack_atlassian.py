@@ -343,31 +343,41 @@ def test_confluence_storage_drops_macros_it_does_not_know_and_converts_attribute
     assert _confluence_storage_to_markdown(storage) == "see ![image](graph.png)"
 
 
-# Known data loss, filed in the backlog. Each test states what the module's own
-# docstring promises; strict xfail turns into a failure once the importer is fixed,
-# which is the cue to drop the marker.
-@pytest.mark.xfail(strict=True, reason="CDATA body of a code macro is stripped as a tag")
 def test_confluence_code_macro_keeps_its_code() -> None:
     storage = (
         '<ac:structured-macro ac:name="code"><ac:plain-text-body>'
         "<![CDATA[kubectl get pods]]></ac:plain-text-body></ac:structured-macro>"
     )
-    assert "kubectl get pods" in _confluence_storage_to_markdown(storage)
+    assert _confluence_storage_to_markdown(storage) == "```\nkubectl get pods\n```"
 
 
-@pytest.mark.xfail(strict=True, reason="info/note panels are removed together with their text")
+def test_confluence_code_macro_keeps_angle_brackets_and_entities_verbatim() -> None:
+    storage = (
+        '<ac:structured-macro ac:name="noformat"><ac:plain-text-body>'
+        "<![CDATA[echo '<div>' && a &amp; b]]></ac:plain-text-body></ac:structured-macro>"
+    )
+    assert _confluence_storage_to_markdown(storage) == "```\necho '<div>' && a &amp; b\n```"
+
+
 def test_confluence_panel_macro_keeps_its_text() -> None:
     storage = (
         '<ac:structured-macro ac:name="info"><ac:rich-text-body><p>note</p>'
         "</ac:rich-text-body></ac:structured-macro>"
     )
-    assert "note" in _confluence_storage_to_markdown(storage)
+    assert _confluence_storage_to_markdown(storage) == "note"
 
 
-@pytest.mark.xfail(strict=True, reason="images in the real storage form (ri:attachment child) are dropped")
+def test_confluence_panel_macro_drops_its_title_parameter() -> None:
+    storage = (
+        '<ac:structured-macro ac:name="warning"><ac:parameter ac:name="title">Heads up</ac:parameter>'
+        "<ac:rich-text-body><p>drain the node first</p></ac:rich-text-body></ac:structured-macro>"
+    )
+    assert _confluence_storage_to_markdown(storage) == "drain the node first"
+
+
 def test_confluence_image_with_attachment_child_is_kept() -> None:
     storage = '<ac:image><ri:attachment ri:filename="graph.png"/></ac:image>'
-    assert "graph.png" in _confluence_storage_to_markdown(storage)
+    assert _confluence_storage_to_markdown(storage) == "![image](graph.png)"
 
 
 def test_confluence_storage_of_nothing_is_empty() -> None:
