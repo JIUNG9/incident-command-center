@@ -109,9 +109,9 @@ all = [
 vigil = "vigil.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/JIUNG9/devsecops-command-center"
-Repository = "https://github.com/JIUNG9/devsecops-command-center"
-Issues = "https://github.com/JIUNG9/devsecops-command-center/issues"
+Homepage = "https://github.com/JIUNG9/incident-command-center"
+Repository = "https://github.com/JIUNG9/incident-command-center"
+Issues = "https://github.com/JIUNG9/incident-command-center/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vigil"]

@@ -228,10 +228,10 @@ auto MTTD       /war (engineer)     /war-report (CS / external)
 
 | Part | Title |
 |---|---|
-| 1 | [Why I built a local-first DevSecOps brain instead of using Glean or Notion AI](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/01-local-first-brain.md) |
-| 2 | [Real-time Claude triggers via Slack Socket Mode (no public URL)](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/02-slack-socket-mode.md) |
-| 3 | [Importing 25,000 documents from four sources, idempotently](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/03-importers-25k-docs.md) |
-| 4 | [From per-pod SQLite to k8s-native Qdrant + streaming chat UI](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/04-qdrant-and-chat-ui.md) |
-| 5 | [MTTD before MTTR: similarity search over your incident corpus](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/05-mttd-similarity-search.md) |
-| 6 | [War-rooms that aren't blank: auto-pre-loaded incident response](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/06-war-rooms-auto-preloaded.md) |
-| 7 | [Lessons from shipping an SRE assistant](https://github.com/JIUNG9/vigil/blob/main/docs/series-7/07-lessons-retrospective.md) |
+| 1 | [Why I built a local-first DevSecOps brain instead of using Glean or Notion AI](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/01-local-first-brain.md) |
+| 2 | [Real-time Claude triggers via Slack Socket Mode (no public URL)](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/02-slack-socket-mode.md) |
+| 3 | [Importing 25,000 documents from four sources, idempotently](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/03-importers-25k-docs.md) |
+| 4 | [From per-pod SQLite to k8s-native Qdrant + streaming chat UI](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/04-qdrant-and-chat-ui.md) |
+| 5 | [MTTD before MTTR: similarity search over your incident corpus](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/05-mttd-similarity-search.md) |
+| 6 | [War-rooms that aren't blank: auto-pre-loaded incident response](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/06-war-rooms-auto-preloaded.md) |
+| 7 | [Lessons from shipping an SRE assistant](https://github.com/JIUNG9/incident-command-center/blob/main/docs/series-7/07-lessons-retrospective.md) |

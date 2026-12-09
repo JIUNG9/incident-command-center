@@ -2,7 +2,7 @@
 
 vigil is one point in a four-corner design space. The other three corners — Obsidian, gbrain, and Cloud RAG — are each genuinely good at something vigil is not. This document names those strengths honestly. If we're wrong about which corner you're in, we'd rather you find out here than after `vigil init`.
 
-For the one-screen capability matrix, see the [stack comparison matrix](https://github.com/JIUNG9/vigil) referenced throughout the vigil docs. This page is the prose version, with explicit "pick the other tool instead" guidance per alternative.
+For the one-screen capability matrix, see the [stack comparison matrix](https://github.com/JIUNG9/incident-command-center) referenced throughout the vigil docs. This page is the prose version, with explicit "pick the other tool instead" guidance per alternative.
 
 ## Obsidian
 
@@ -48,4 +48,4 @@ Cloud RAG is the vendor-hosted pattern: your team's documents live in someone el
 
 ## Closing
 
-The full architecture rationale — sqlite-vec, Ollama, git as the federation layer, markdown as the format, what we explicitly chose not to use — lives in the README under [Why this architecture](../README.md#why-this-architecture). Source and issues: [github.com/JIUNG9/vigil](https://github.com/JIUNG9/vigil).
+The full architecture rationale — sqlite-vec, Ollama, git as the federation layer, markdown as the format, what we explicitly chose not to use — lives in the README under [Why this architecture](../README.md#why-this-architecture). Source and issues: [github.com/JIUNG9/incident-command-center](https://github.com/JIUNG9/incident-command-center).
