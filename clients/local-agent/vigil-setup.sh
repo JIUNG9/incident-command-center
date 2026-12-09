@@ -10,7 +10,7 @@
 #
 # Usage:
 #   # one-time (or as part of dotfiles bootstrap)
-#   curl -fsSL https://raw.githubusercontent.com/JIUNG9/vigil/main/clients/local-agent/vigil-setup.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/JIUNG9/incident-command-center/main/clients/local-agent/vigil-setup.sh | bash
 
 set -eu
 
@@ -19,7 +19,7 @@ LOCAL_BIN="${LOCAL_BIN:-$HOME/.local/bin}"
 CLAUDE_HOME="${CLAUDE_HOME:-$HOME/.claude}"
 CLAUDE_MD="$CLAUDE_HOME/CLAUDE.md"
 HOOKS_DIR="$CLAUDE_HOME/hooks"
-SCRIPT_URL="${VIGIL_SCRIPT_URL:-https://raw.githubusercontent.com/JIUNG9/vigil/main/clients/local-agent/vigil-sync.sh}"
+SCRIPT_URL="${VIGIL_SCRIPT_URL:-https://raw.githubusercontent.com/JIUNG9/incident-command-center/main/clients/local-agent/vigil-sync.sh}"
 
 mkdir -p "$LOCAL_BIN" "$HOOKS_DIR" "$VIGIL_HOME"
 

@@ -23,7 +23,7 @@ This is the simplest part of Vigil. It exists because:
 export VIGIL_BRAIN_REMOTE=git@github.com:<your-org>/<your-brain-repo>.git
 
 # Bootstrap:
-curl -fsSL https://raw.githubusercontent.com/JIUNG9/vigil/main/clients/local-agent/vigil-setup.sh | bash
+curl -fsSL https://raw.githubusercontent.com/JIUNG9/incident-command-center/main/clients/local-agent/vigil-setup.sh | bash
 ```
 
 After this:

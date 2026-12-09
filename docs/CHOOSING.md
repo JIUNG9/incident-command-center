@@ -4,7 +4,7 @@ vigil is built on one thesis: a team's brain belongs in the team's git repo, que
 
 ## Decision rule
 
-This table is the canonical decision rule. It is reproduced verbatim from the [stack comparison matrix](https://github.com/JIUNG9/vigil) used across all vigil documentation.
+This table is the canonical decision rule. It is reproduced verbatim from the [stack comparison matrix](https://github.com/JIUNG9/incident-command-center) used across all vigil documentation.
 
 | Situation | Pick |
 |---|---|
@@ -31,4 +31,4 @@ Pick vigil when all three constraints are required: more than one engineer (fede
 
 ## If you picked vigil
 
-Install and bootstrap in five minutes — see [QUICKSTART.md](QUICKSTART.md). Source and issue tracker: [github.com/JIUNG9/vigil](https://github.com/JIUNG9/vigil).
+Install and bootstrap in five minutes — see [QUICKSTART.md](QUICKSTART.md). Source and issue tracker: [github.com/JIUNG9/incident-command-center](https://github.com/JIUNG9/incident-command-center).

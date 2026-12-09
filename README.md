@@ -77,7 +77,7 @@ vigil ask "How do I rotate the auth-server EKS node group safely?"
 
 `vigil init` indexes the brain into `.vigil-cache/vault.sqlite`. `vigil ask` needs Ollama running locally (see Flow B below). The war-room API needs the `war` extra, a Postgres database and `POSTGRES_DSN`.
 
-> **About the rename**: the project was **teammate** (v0.10 to v4.0.0), **Vigil** from 5.0.0, and is **incident-command-center** since 2026-08. Repo history: `JIUNG9/teammate`, `JIUNG9/vigil`, `JIUNG9/devsecops-command-center`, `JIUNG9/incident-command-center`. GitHub redirects the old URLs. The CLI is still `vigil`, the PyPI package is still `vigil-devsecops`, and the legacy `TEAMMATE_*` environment variables still work (see Configuration). The rename story is in [docs/series-7/](docs/series-7/).
+> **About the rename**: the project was **teammate** (v0.10 to v4.0.0), **Vigil** from 5.0.0, and is **incident-command-center** since 2026-08. Repo history: `JIUNG9/teammate`, `JIUNG9/incident-command-center`, `JIUNG9/incident-command-center`, `JIUNG9/incident-command-center`. GitHub redirects the old URLs. The CLI is still `vigil`, the PyPI package is still `vigil-devsecops`, and the legacy `TEAMMATE_*` environment variables still work (see Configuration). The rename story is in [docs/series-7/](docs/series-7/).
 
 ## Design notes
 
@@ -136,7 +136,7 @@ You're setting up the brain for your team. You'll do this once for the org.
 ```bash
 pip install vigil-devsecops
 # or, if your team already uses Claude Code's plugin marketplace:
-claude plugin install JIUNG9/devsecops-command-center
+claude plugin install JIUNG9/incident-command-center
 ```
 
 **2. Scaffold an empty team-brain directory.**
@@ -216,7 +216,7 @@ curl -fsSL https://claude.ai/install.sh | sh
 ```bash
 pip install vigil-devsecops
 # or via the Claude Code plugin marketplace:
-claude plugin install JIUNG9/devsecops-command-center
+claude plugin install JIUNG9/incident-command-center
 ```
 
 **3. Clone the team-brain repo.**

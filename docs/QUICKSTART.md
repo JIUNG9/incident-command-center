@@ -13,7 +13,7 @@ curl -fsSL https://claude.ai/install.sh | sh
 ```bash
 pip install vigil
 # or:
-claude plugin install JIUNG9/vigil
+claude plugin install JIUNG9/incident-command-center
 ```
 
 ## Step 3 — Clone the team-brain
