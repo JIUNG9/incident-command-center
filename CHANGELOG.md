@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `POST /alertmanager/webhook`: opens one `auto` incident per firing Alertmanager alert, deduped on the alert fingerprint while an incident for it is `triage`, `open` or `active`. It needs `ALERTMANAGER_WEBHOOK_TOKEN` (503 without it, 401 on a wrong bearer token) and ignores resolved alerts. The schema file adds `incidents.alert_fingerprint` and a partial unique index; re-run it on an existing database.
+
 ### Changed
 - README rewritten around the incident API, the corpus and the postmortem drafter. It states the state-transition table and the 400/404/409/503 responses from `src/vigil/war/`. It no longer lists commands that do not exist: `vigil setup`, `vigil pulse` and `vigil index pull`. The `vigil[listen]` install hint is now `vigil-devsecops[listen]`, the hard-coded test count is gone, and the claims of an import every 3 hours and of a Release index that saves embedding time are removed (the index is keyword-only).
 - Environment variables read by `src/` moved from `TEAMMATE_*` to `VIGIL_*` (`VIGIL_BRAIN_ROOT`, `VIGIL_LLM_*`, `VIGIL_EMBEDDING_*`, `VIGIL_SLACK_CHANNELS`, `VIGIL_NAMESPACE`, `VIGIL_TOP_K`, `VIGIL_SCORE_FLOOR`, `VIGIL_DIGEST_*`, `VIGIL_CHUNK_*`, `VIGIL_INDEXED_DIRS`, `VIGIL_INCIDENT_ID`, `VIGIL_WAR_API_URL`). The `TEAMMATE_*` names are still read as a deprecated fallback, emit a `DeprecationWarning`, and are removed in the next release. `VIGIL_*` wins when both are set. `vigil-client` now exports and writes `VIGIL_INCIDENT_ID` / `VIGIL_WAR_API_URL`; `leave` unsets both spellings. The shell hooks read `VIGIL_OVERRIDE` and `VIGIL_PROTECTED_BRANCHES` first and fall back to `TEAMMATE_OVERRIDE` and `TEAMMATE_PROTECTED_BRANCHES` (no warning, bash). `TEAMMATE_FORCE_INIT` was never read by any code, so it is gone from the README.

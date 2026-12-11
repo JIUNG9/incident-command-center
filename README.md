@@ -44,6 +44,19 @@ An incident is created from one of three sources. `auto` comes from the MTTD det
 
 Every accepted move writes a `state_change` row to `incident_events`. The same table holds chat and client-agent events, and `GET /incident/<id>` returns the latest 200 of them. The routes are listed at the top of [`src/vigil/war/api.py`](src/vigil/war/api.py). The Postgres schema is in [`examples/k8s/war-api/postgres-schema.sql`](examples/k8s/war-api/postgres-schema.sql).
 
+### Alertmanager intake
+
+`POST /alertmanager/webhook` accepts an Alertmanager webhook body and opens an `auto` incident for each `firing` alert. Set `ALERTMANAGER_WEBHOOK_TOKEN` and send it as `Authorization: Bearer <token>` (Alertmanager: `http_config.authorization.credentials`).
+
+| Case | Result |
+|---|---|
+| `ALERTMANAGER_WEBHOOK_TOKEN` not set | 503 |
+| Missing or wrong token | 401 |
+| Alert with the same `fingerprint` as a `triage`, `open` or `active` incident | No new incident. The id of the existing one is in `duplicates`. |
+| Alert with `status` other than `firing`, or no `fingerprint` | Skipped, counted in `ignored`. A resolved alert never closes an incident. |
+
+The incident title is `alertname: summary`, the summary is the `description` annotation, and `affected_service` is the `service` label, else `app`. The `severity` label maps `critical` to `critical`, `page` and `high` to `high`, `warning` and `medium` to `medium`, `info` and `low` to `low`. Any other value becomes `medium`. A database that already exists needs the new `alert_fingerprint` column and unique index: re-run `examples/k8s/war-api/postgres-schema.sql`.
+
 ## Incident corpus
 
 The corpus is a private git repo, called the brain. Layout and rules:

@@ -10,6 +10,7 @@ Mounts at /war (separately deployable from chat-api). Routes:
   POST   /incident/<id>/destructive-check — soft-gate approval check for client-agent hooks
   POST   /incident/<id>/resolve          — closes incident + triggers postmortem drafter
   GET    /incident/<id>/sse              — Server-Sent Events stream (chat + events + state changes)
+  POST   /alertmanager/webhook           — Alertmanager intake: one incident per firing alert fingerprint
   POST   /slack/command                  — Slack slash command dispatch (/war, /war-report, /war-list, /war-join)
   GET    /healthz                        — health probe
 """
@@ -18,13 +19,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import json
 import logging
 import os
 from collections.abc import AsyncIterator
 
 try:
-    from fastapi import FastAPI, HTTPException, Request
+    from fastapi import FastAPI, Header, HTTPException, Request
     from fastapi.responses import JSONResponse, StreamingResponse
     from pydantic import BaseModel
 except ImportError as exc:
@@ -247,6 +249,80 @@ async def _publish_sse(incident_id: str, event: dict) -> None:
     for q in list(_subscribers.get(incident_id, [])):
         with contextlib.suppress(asyncio.QueueFull):
             q.put_nowait(event)
+
+
+# ---------------------------------------------------------------------------
+# Alertmanager intake
+# ---------------------------------------------------------------------------
+
+_SEVERITY_BY_LABEL = {
+    "critical": "critical", "page": "high", "high": "high",
+    "warning": "medium", "medium": "medium", "info": "low", "low": "low",
+}
+
+
+class AlertmanagerAlert(BaseModel):
+    status: str = ""
+    labels: dict[str, str] = {}
+    annotations: dict[str, str] = {}
+    fingerprint: str = ""
+
+
+class AlertmanagerPayload(BaseModel):
+    """The fields we read from Alertmanager's version 4 webhook body; the rest is ignored."""
+    alerts: list[AlertmanagerAlert] = []
+
+
+@app.post("/alertmanager/webhook")
+async def alertmanager_webhook(
+    payload: AlertmanagerPayload, authorization: str | None = Header(default=None)
+):
+    """Open one incident per firing alert, deduped on the alert fingerprint.
+
+    Needs ALERTMANAGER_WEBHOOK_TOKEN: without it the route answers 503, so an unconfigured
+    deployment never accepts anonymous alerts. Alertmanager sends the token with
+    `http_config.authorization.credentials`. A resolved alert never closes an incident;
+    people do that. A 5xx makes Alertmanager resend the group, which is safe because a
+    repeated fingerprint is skipped.
+    """
+    token = os.environ.get("ALERTMANAGER_WEBHOOK_TOKEN", "")
+    if not token:
+        raise HTTPException(503, "alertmanager intake is not configured")
+    expected = f"Bearer {token}".encode()
+    if not hmac.compare_digest((authorization or "").encode(), expected):
+        raise HTTPException(401, "invalid token")
+
+    from vigil.war.alert_bridge import (
+        IncidentSource,
+        create_incident_once,
+        live_incident_id_for_alert,
+    )
+
+    created: list[str] = []
+    duplicates: list[str] = []
+    ignored = 0
+    for alert in payload.alerts:
+        if alert.status != "firing" or not alert.fingerprint:
+            ignored += 1
+            continue
+        name = alert.labels.get("alertname", "alert")
+        headline = alert.annotations.get("summary", "")
+        incident, is_new = await asyncio.to_thread(
+            create_incident_once,
+            source=IncidentSource.AUTO,
+            title=(f"{name}: {headline}" if headline else name)[:200],
+            summary=alert.annotations.get("description", "")[:2000],
+            severity=_SEVERITY_BY_LABEL.get(alert.labels.get("severity", "").lower(), "medium"),
+            affected_service=alert.labels.get("service") or alert.labels.get("app"),
+            declared_by="alertmanager",
+            alert_fingerprint=alert.fingerprint,
+        )
+        if is_new:
+            created.append(incident.id)
+        else:
+            existing = await asyncio.to_thread(live_incident_id_for_alert, alert.fingerprint)
+            duplicates.append(existing or "")
+    return {"created": created, "duplicates": duplicates, "ignored": ignored}
 
 
 # ---------------------------------------------------------------------------

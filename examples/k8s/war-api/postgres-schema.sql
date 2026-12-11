@@ -22,6 +22,14 @@ CREATE TABLE IF NOT EXISTS incidents (
 CREATE INDEX IF NOT EXISTS idx_incidents_state ON incidents (state);
 CREATE INDEX IF NOT EXISTS idx_incidents_created ON incidents (created_at DESC);
 
+-- Alertmanager intake: at most one live incident per alert fingerprint. A resolved or
+-- dismissed incident frees the fingerprint, so a recurrence opens a new incident.
+-- Existing databases: re-run this file; both statements are idempotent.
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS alert_fingerprint TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_incidents_alert_fp_live
+    ON incidents (alert_fingerprint)
+    WHERE alert_fingerprint IS NOT NULL AND state IN ('triage', 'open', 'active');
+
 
 -- Per-incident timeline: alerts, chat messages, action toggles, state changes
 CREATE TABLE IF NOT EXISTS incident_events (
