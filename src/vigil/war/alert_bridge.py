@@ -46,6 +46,7 @@ class Incident:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     resolved_at: datetime | None = None
     version: int = 1          # for optimistic locking
+    alert_fingerprint: str | None = None  # Alertmanager fingerprint; one live incident per value
 
 
 def create_incident(
@@ -57,10 +58,42 @@ def create_incident(
     affected_service: str | None = None,
     declared_by: str = "",
     skip_triage: bool = False,
+    alert_fingerprint: str | None = None,
 ) -> Incident:
     """Create incident, persist to Postgres, run pre-load pipeline.
 
     For CS source, the state starts as TRIAGE unless skip_triage=True.
+    """
+    incident, _ = create_incident_once(
+        source=source,
+        title=title,
+        summary=summary,
+        severity=severity,
+        affected_service=affected_service,
+        declared_by=declared_by,
+        skip_triage=skip_triage,
+        alert_fingerprint=alert_fingerprint,
+    )
+    return incident
+
+
+def create_incident_once(
+    *,
+    source: IncidentSource,
+    title: str,
+    summary: str = "",
+    severity: str = "medium",
+    affected_service: str | None = None,
+    declared_by: str = "",
+    skip_triage: bool = False,
+    alert_fingerprint: str | None = None,
+) -> tuple[Incident, bool]:
+    """Like create_incident, but also says whether a row was written.
+
+    With an alert_fingerprint, the insert is refused when a triage, open or active incident
+    already carries that fingerprint (a partial unique index, see postgres-schema.sql). The
+    refused call returns (incident, False), runs no pre-load, and the incident it returns was
+    never stored.
     """
     state = IncidentState.OPEN
     if source == IncidentSource.CS_MANUAL and not skip_triage:
@@ -74,9 +107,12 @@ def create_incident(
         severity=severity,
         affected_service=affected_service,
         declared_by=declared_by,
+        alert_fingerprint=alert_fingerprint,
     )
 
-    _persist(incident)
+    if not _persist(incident):
+        log.info("alert %s already has a live incident; no new incident", alert_fingerprint)
+        return incident, False
     log.info("incident %s created: state=%s source=%s", incident.id, state.value, source.value)
 
     # Run pre-load pipeline IF not in triage (triage incidents wait for on-call review)
@@ -87,7 +123,27 @@ def create_incident(
         except Exception as exc:
             log.warning("preload failed for %s: %s — incident still created", incident.id, exc)
 
-    return incident
+    return incident, True
+
+
+def live_incident_id_for_alert(fingerprint: str) -> str | None:
+    """Id of the triage, open or active incident that carries this alert fingerprint."""
+    try:
+        import psycopg
+    except ImportError:
+        return None
+    dsn = os.environ.get("POSTGRES_DSN", "")
+    if not dsn:
+        return None
+    with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT id FROM incidents
+                   WHERE alert_fingerprint = %s AND state IN ('triage', 'open', 'active')
+                   LIMIT 1""",
+            (fingerprint,),
+        )
+        row = cur.fetchone()
+    return row[0] if row else None
 
 
 # Legal moves. RESOLVED and DISMISSED are terminal: a recurrence is a new incident,
@@ -164,30 +220,37 @@ def transition(incident_id: str, target_state: IncidentState, actor: str) -> boo
     return try_transition(incident_id, target_state, actor) is TransitionResult.OK
 
 
-def _persist(incident: Incident) -> None:
-    """Insert into Postgres `incidents` table. Idempotent on incident.id."""
+def _persist(incident: Incident) -> bool:
+    """Insert into Postgres `incidents` table. Idempotent on incident.id.
+
+    Returns False only when the database refused the row (id or live alert fingerprint
+    already present). Without psycopg or a DSN the incident is logged and True is returned.
+    """
     try:
         import psycopg
     except ImportError:
         log.warning("psycopg not installed; incident persisted to log only")
-        return
+        return True
 
     dsn = os.environ.get("POSTGRES_DSN", "")
     if not dsn:
         log.warning("POSTGRES_DSN not set; incident persisted to log only: %s", asdict(incident))
-        return
+        return True
 
     with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute(
             """INSERT INTO incidents
-               (id, source, state, title, summary, severity, affected_service, declared_by, created_at, version)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-               ON CONFLICT (id) DO NOTHING""",
+               (id, source, state, title, summary, severity, affected_service, declared_by,
+                created_at, version, alert_fingerprint)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT DO NOTHING""",
             (
                 incident.id, incident.source.value, incident.state.value,
                 incident.title, incident.summary, incident.severity,
                 incident.affected_service, incident.declared_by,
-                incident.created_at, incident.version,
+                incident.created_at, incident.version, incident.alert_fingerprint,
             ),
         )
+        inserted = cur.rowcount == 1
         conn.commit()
+    return inserted
