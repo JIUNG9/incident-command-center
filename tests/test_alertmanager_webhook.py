@@ -189,3 +189,33 @@ def test_create_incident_without_fingerprint_never_conflicts(db: _FakeDB) -> Non
     _, a = create_incident_once(source=IncidentSource.ENG_MANUAL, title="t", skip_triage=True)
     _, b = create_incident_once(source=IncidentSource.ENG_MANUAL, title="t", skip_triage=True)
     assert a and b and len(db.rows) == 2
+
+
+def test_slack_post_only_for_new_incidents(
+    client, db: _FakeDB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vigil.war import slack_notify
+
+    posts: list[dict] = []
+    monkeypatch.setattr(slack_notify, "notify_new_incident", lambda **kw: posts.append(kw) or True)
+    alert = _alert()
+    alert["annotations"]["runbook_url"] = "https://runbooks.example.com/high-error-rate"
+    first = _post(client, [alert]).json()
+    _post(client, [alert])  # same fingerprint: duplicate, no second post
+    assert len(posts) == 1
+    assert posts[0]["incident_id"] == first["created"][0]
+    assert posts[0]["runbook_url"] == "https://runbooks.example.com/high-error-rate"
+    assert posts[0]["affected_service"] == "checkout"
+
+
+def test_slack_failure_does_not_fail_the_intake(
+    client, db: _FakeDB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SLACK_INCIDENT_WEBHOOK_URL", "https://hooks.slack.example/services/x")
+
+    def boom(*_: Any, **__: Any) -> None:
+        raise OSError("down")
+
+    monkeypatch.setattr("urllib.request.urlopen", boom)
+    r = _post(client, [_alert()])
+    assert r.status_code == 200 and len(r.json()["created"]) == 1

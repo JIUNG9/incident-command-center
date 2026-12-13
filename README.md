@@ -55,6 +55,10 @@ Every accepted move writes a `state_change` row to `incident_events`. The same t
 | Alert with the same `fingerprint` as a `triage`, `open` or `active` incident | No new incident. The id of the existing one is in `duplicates`. |
 | Alert with `status` other than `firing`, or no `fingerprint` | Skipped, counted in `ignored`. A resolved alert never closes an incident. |
 
+### Slack post for new alert incidents
+
+Set `SLACK_INCIDENT_WEBHOOK_URL` to a Slack incoming-webhook URL (https only) and each incident the webhook creates is posted to that channel with its id, severity and service. When the alert has an `annotations.runbook_url` that starts with `http://` or `https://`, the message carries a **Runbook** button that opens it. Without the variable nothing is posted. A duplicate alert posts nothing. If Slack is down or rejects the post, the failure is logged without the URL and the intake still answers 200, so Alertmanager does not resend the group.
+
 The incident title is `alertname: summary`, the summary is the `description` annotation, and `affected_service` is the `service` label, else `app`. The `severity` label maps `critical` to `critical`, `page` and `high` to `high`, `warning` and `medium` to `medium`, `info` and `low` to `low`. Any other value becomes `medium`. A database that already exists needs the new `alert_fingerprint` column and unique index: re-run `examples/k8s/war-api/postgres-schema.sql`.
 
 ## Incident corpus

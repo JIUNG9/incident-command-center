@@ -297,6 +297,7 @@ async def alertmanager_webhook(
         create_incident_once,
         live_incident_id_for_alert,
     )
+    from vigil.war.slack_notify import notify_new_incident
 
     created: list[str] = []
     duplicates: list[str] = []
@@ -319,6 +320,14 @@ async def alertmanager_webhook(
         )
         if is_new:
             created.append(incident.id)
+            await asyncio.to_thread(
+                notify_new_incident,
+                incident_id=incident.id,
+                title=incident.title,
+                severity=incident.severity,
+                affected_service=incident.affected_service,
+                runbook_url=alert.annotations.get("runbook_url"),
+            )
         else:
             existing = await asyncio.to_thread(live_incident_id_for_alert, alert.fingerprint)
             duplicates.append(existing or "")
