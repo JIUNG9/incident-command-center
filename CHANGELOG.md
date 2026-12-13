@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Slack post for each new Alertmanager incident, with a Runbook button when the alert has an `annotations.runbook_url`. Off unless `SLACK_INCIDENT_WEBHOOK_URL` is set; a Slack failure never fails the intake.
 - `POST /alertmanager/webhook`: opens one `auto` incident per firing Alertmanager alert, deduped on the alert fingerprint while an incident for it is `triage`, `open` or `active`. It needs `ALERTMANAGER_WEBHOOK_TOKEN` (503 without it, 401 on a wrong bearer token) and ignores resolved alerts. The schema file adds `incidents.alert_fingerprint` and a partial unique index; re-run it on an existing database.
 
 ### Changed
