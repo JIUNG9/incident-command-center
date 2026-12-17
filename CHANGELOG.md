@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `examples/game-day/postmortem-draft.md`, `postmortem-template.md` and `postmortem.md`: the postmortem drafter's output for the game-day timeline, the template a finished blameless postmortem fills, and a filled example. A test pins the draft to the drafter's output.
 - `examples/game-day/`: a scripted payments-db outage. `replay.py` (standard library only) fires an Alertmanager alert against a running war API, repeats it to show the dedupe, moves the incident `open` to `active` to `resolved`, tries two illegal moves (expects 409), and writes the timeline as markdown. It exits non-zero on the first unexpected HTTP status.
 - Slack post for each new Alertmanager incident, with a Runbook button when the alert has an `annotations.runbook_url`. Off unless `SLACK_INCIDENT_WEBHOOK_URL` is set; a Slack failure never fails the intake.
 - `POST /alertmanager/webhook`: opens one `auto` incident per firing Alertmanager alert, deduped on the alert fingerprint while an incident for it is `triage`, `open` or `active`. It needs `ALERTMANAGER_WEBHOOK_TOKEN` (503 without it, 401 on a wrong bearer token) and ignores resolved alerts. The schema file adds `incidents.alert_fingerprint` and a partial unique index; re-run it on an existing database.

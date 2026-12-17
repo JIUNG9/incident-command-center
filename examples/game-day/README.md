@@ -52,6 +52,20 @@ Without `CONFLUENCE_*` settings the postmortem draft is only logged by the API p
 
 The two rejected moves (steps 5 and 7) are not events: the API refuses them before writing, so they appear only in the API log as `refused`.
 
+## Postmortem
+
+Three files show what the postmortem drafter produces and what an engineer makes of it. All times and numbers are illustrative; the replay does not measure impact.
+
+| File | What it is |
+|---|---|
+| `postmortem-draft.md` | The exact output of `vigil.war.postmortem._compose_markdown` for this timeline, with a sample preload (summary, one candidate cause, two actions). `tests/test_game_day_postmortem.py` fails if it drifts from the drafter. |
+| `postmortem-template.md` | The sections a finished blameless postmortem has. |
+| `postmortem.md` | The draft after an engineer filled in the template. |
+
+The template has three sections the drafter does not write: Impact, Contributing factors and What went well. The drafter's "Candidate root causes" become the engineer's "Root cause" after review. The drafter lists state changes as `state_change`, without the new state, so the engineer adds that when filling in the timeline. The draft stays a draft: nothing publishes without the engineer.
+
+To regenerate the draft after changing the drafter, call `_compose_markdown("gameday-0001", TIMELINE, PRELOAD)` with the two constants from the test and write the result plus a newline.
+
 ## Clean up
 
 ```bash
