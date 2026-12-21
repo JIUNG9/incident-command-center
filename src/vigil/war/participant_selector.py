@@ -76,7 +76,15 @@ def _slack_usergroup_members(group_handle: str) -> list[str]:
 
 
 def _codeowners_for(service: str) -> list[str]:
-    """Parse CODEOWNERS files in brain repo for the given service."""
+    """Owners of `service` from the brain repo's CODEOWNERS.
+
+    A pattern counts when `service` is a whole path segment of it, so `pay`
+    does not match `services/payments/`. A pattern that ends at the service
+    (`services/pay/`, `services/pay/**`) beats one that points below it
+    (`services/pay/docs/`). Among equals the last line wins, and a last line
+    with no owners means the service has none. Wildcards inside a segment
+    (`services/pay*/`) are not expanded.
+    """
     brain_root = _vigil_env("BRAIN_ROOT", ".")
     candidates = [
         f"{brain_root}/CODEOWNERS",
@@ -89,15 +97,23 @@ def _codeowners_for(service: str) -> list[str]:
                 lines = f.readlines()
         except FileNotFoundError:
             continue
-        # Match lines where the pattern contains the service name
+        own_rule: list[str] | None = None
+        below_rule: list[str] | None = None
         for line in lines:
-            line = line.split("#")[0].strip()
-            if not line or service not in line:
+            parts = line.split("#")[0].split()
+            if not parts:
                 continue
-            parts = line.split()
-            if len(parts) < 2:
-                continue
-            return [u.lstrip("@") for u in parts[1:] if u.startswith("@")]
+            pattern, owners = parts[0], parts[1:]
+            segments = [s for s in pattern.split("/") if s]
+            while segments and segments[-1] in ("*", "**"):
+                segments.pop()
+            if segments and segments[-1] == service:
+                own_rule = owners
+            elif service in segments and owners:
+                below_rule = owners
+        rule = own_rule if own_rule is not None else below_rule
+        if rule is not None:
+            return [u.lstrip("@") for u in rule if u.startswith("@")]
     return []
 
 

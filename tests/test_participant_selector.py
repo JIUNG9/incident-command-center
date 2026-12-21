@@ -69,6 +69,33 @@ def test_codeowners_missing_file_or_no_match_is_empty(brain: Path) -> None:
     assert ps._codeowners_for("checkout") == []
 
 
+@pytest.mark.parametrize(
+    ("codeowners", "expected"),
+    [
+        # a name that only contains the service is another service
+        ("services/payments/ @payments-team\n", []),
+        ("services/payments/ @payments-team\nservices/pay/ @pay-team\n", ["pay-team"]),
+        ("services/pay-v2/ @v2\nservices/pay.py @file\n", []),
+        # the last matching line wins
+        ("services/pay/ @old\nservices/pay/ @new\n", ["new"]),
+        ("services/pay/** @old\n/services/pay @new\n", ["new"]),
+        ("**/pay/* @glob\n", ["glob"]),
+        # a later line with no owners removes ownership
+        ("services/pay/ @old\nservices/pay/\n", []),
+        # a rule below the service does not take it over
+        ("services/pay/ @pay-team\nservices/pay/docs/ @writers\n", ["pay-team"]),
+        # but is used when nothing names the service itself
+        ("services/pay/api/ @api\nservices/pay/vendor/\n", ["api"]),
+        ("services/pay/ @acme-corp/pay-oncall\n", ["acme-corp/pay-oncall"]),
+    ],
+)
+def test_codeowners_matches_whole_path_segments(
+    brain: Path, codeowners: str, expected: list[str]
+) -> None:
+    (brain / "CODEOWNERS").write_text(codeowners)
+    assert ps._codeowners_for("pay") == expected
+
+
 def test_recent_committers_counts_and_ignores_old_commits(brain: Path) -> None:
     # Oldest first: `git log --since` stops at the first commit older than the cutoff.
     _commit(brain, "services/checkout/d.txt", "old-timer", _now_minus(40))

@@ -18,6 +18,7 @@
 - The config dataclass `TeammateConfig` is now `VigilConfig` (`vigil.config`, no alias). `docs/series-7/` keeps the old name on purpose: it is a dated write-up of the project as `teammate`.
 
 ### Fixed
+- War-room participant selection matches the service name against whole path segments of each CODEOWNERS pattern. Before, service `pay` got the owners of `services/payments/`, and the first matching line won. Now the last matching line wins, a rule for the service directory beats a rule below it, and a last line with no owners means none. Patterns that only contained the name inside a segment (`services/pay-v2/`, `pay.py`, `services/pay*/`) no longer match.
 - The Confluence importer no longer loses content. A `code` or `noformat` macro keeps its code (the CDATA body was stripped as a tag, leaving an empty fence), and `<` and `&` inside it stay as written. `info`, `note`, `warning`, `tip` and `panel` macros keep their text and drop their title parameter. An `<ac:image>` with an `<ri:attachment>` child becomes `![image](file)`. Other macros are still dropped, and a macro nested inside another macro is still not handled. Pages imported before this change keep the old output until they are imported again.
 
 ### Removed
