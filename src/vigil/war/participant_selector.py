@@ -121,14 +121,17 @@ def _codeowners_for(service: str) -> list[str]:
 def _recent_committers(service: str, days: int = 14) -> list[str]:
     """Most-frequent committers under paths named `service` in the last `days` days.
 
-    As with CODEOWNERS, `service` must be a whole path segment, so `checkout`
-    does not match `checkout-v2/`. The name comes from the alert, so glob
-    characters in it are matched literally.
+    `service` must be a whole path segment or the stem of a Markdown file
+    (`runbooks/checkout.md`), so `checkout` does not match `checkout-v2/`. The
+    name comes from the alert, so glob characters in it are matched literally,
+    and `.` or `..` segments, which git would resolve, match nothing.
     """
+    if {".", ".."} & set(service.split("/")):
+        return []
     brain_root = _vigil_env("BRAIN_ROOT", ".")
     since = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%d")
     name = re.sub(r"([*?\[\\])", r"\\\1", service)
-    paths = [f":(glob)**/{name}", f":(glob)**/{name}/**"]
+    paths = [f":(glob)**/{name}", f":(glob)**/{name}/**", f":(glob)**/{name}.md"]
     try:
         out = subprocess.check_output(
             ["git", "-C", brain_root, "log", f"--since={since}", "--format=%an", "--", *paths],

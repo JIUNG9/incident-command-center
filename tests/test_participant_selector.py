@@ -113,10 +113,10 @@ def test_recent_committers_matches_whole_path_segments(brain: Path) -> None:
     _commit(brain, "services/checkout/src/deep/a.txt", "alice", _now_minus(2))
     _commit(brain, "checkout/a.txt", "bob", _now_minus(1))
     _commit(brain, "owners/checkout", "carol", _now_minus(1))
-    assert sorted(ps._recent_committers("checkout")) == ["alice", "bob", "carol"]
+    assert sorted(ps._recent_committers("checkout")) == ["alice", "bob", "carol", "runbook-author"]
 
 
-@pytest.mark.parametrize("service", ["*", "check*", "checkou?", "[c]heckout"])
+@pytest.mark.parametrize("service", ["*", "check*", "checkou?", "[c]heckout", ".", "..", "services/.."])
 def test_recent_committers_treats_the_service_name_literally(brain: Path, service: str) -> None:
     _commit(brain, "services/checkout/a.txt", "alice", _now_minus(1))
     assert ps._recent_committers(service) == []
