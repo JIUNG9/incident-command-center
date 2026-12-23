@@ -106,6 +106,22 @@ def test_recent_committers_counts_and_ignores_old_commits(brain: Path) -> None:
     assert ps._recent_committers("checkout", days=14) == ["alice", "bob"]
 
 
+def test_recent_committers_matches_whole_path_segments(brain: Path) -> None:
+    _commit(brain, "services/checkout-v2/a.txt", "v2-dev", _now_minus(5))
+    _commit(brain, "services/checkout-docs/a.txt", "writer", _now_minus(4))
+    _commit(brain, "runbooks/checkout.md", "runbook-author", _now_minus(3))
+    _commit(brain, "services/checkout/src/deep/a.txt", "alice", _now_minus(2))
+    _commit(brain, "checkout/a.txt", "bob", _now_minus(1))
+    _commit(brain, "owners/checkout", "carol", _now_minus(1))
+    assert sorted(ps._recent_committers("checkout")) == ["alice", "bob", "carol", "runbook-author"]
+
+
+@pytest.mark.parametrize("service", ["*", "check*", "checkou?", "[c]heckout", ".", "..", "services/.."])
+def test_recent_committers_treats_the_service_name_literally(brain: Path, service: str) -> None:
+    _commit(brain, "services/checkout/a.txt", "alice", _now_minus(1))
+    assert ps._recent_committers(service) == []
+
+
 def test_recent_committers_outside_a_git_repo_is_empty(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
