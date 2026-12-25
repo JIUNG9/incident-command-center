@@ -44,6 +44,17 @@ An incident is created from one of three sources. `auto` comes from the MTTD det
 
 Every accepted move writes a `state_change` row to `incident_events`. The same table holds chat and client-agent events, and `GET /incident/<id>` returns the latest 200 of them. The routes are listed at the top of [`src/vigil/war/api.py`](src/vigil/war/api.py). The Postgres schema is in [`examples/k8s/war-api/postgres-schema.sql`](examples/k8s/war-api/postgres-schema.sql).
 
+### Slack commands
+
+`POST /slack/command` serves `/war`, `/war-report`, `/war-list` and `/war-join`. Set `SLACK_SIGNING_SECRET` to the app's Signing Secret (Slack app settings, **Basic Information**). The route checks `X-Slack-Signature` and `X-Slack-Request-Timestamp` as Slack's [request verification](https://docs.slack.dev/authentication/verifying-requests-from-slack/) describes.
+
+| Case | Result |
+|---|---|
+| `SLACK_SIGNING_SECRET` not set | 503 |
+| Missing or wrong signature, or a timestamp more than 5 minutes from the server clock | 401 |
+
+The check covers this route only. `POST /incident`, `GET /incident` and the other `/incident` routes have no authentication, so keep the API on a private network and expose only the webhook paths you need.
+
 ### Alertmanager intake
 
 `POST /alertmanager/webhook` accepts an Alertmanager webhook body and opens an `auto` incident for each `firing` alert. Set `ALERTMANAGER_WEBHOOK_TOKEN` and send it as `Authorization: Bearer <token>` (Alertmanager: `http_config.authorization.credentials`).
