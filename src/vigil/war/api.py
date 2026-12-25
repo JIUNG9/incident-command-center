@@ -19,11 +19,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import hmac
 import json
 import logging
 import os
+import time
 from collections.abc import AsyncIterator
+from urllib.parse import parse_qsl
 
 try:
     from fastapi import FastAPI, Header, HTTPException, Request
@@ -343,8 +346,23 @@ async def slack_command(request: Request):
     """Dispatch /war /war-report /war-list /war-join slash commands.
 
     Slack POSTs form-encoded body with `command`, `text`, `user_id`, etc.
+
+    Needs SLACK_SIGNING_SECRET: without it the route answers 503. A request with a missing,
+    wrong or more than five minutes old signature gets 401 before anything is read from it.
     """
-    form = await request.form()
+    secret = os.environ.get("SLACK_SIGNING_SECRET", "")
+    if not secret:
+        raise HTTPException(503, "slack commands are not configured")
+    body = await request.body()
+    if not _valid_slack_signature(
+        secret,
+        body,
+        request.headers.get("X-Slack-Request-Timestamp", ""),
+        request.headers.get("X-Slack-Signature", ""),
+    ):
+        raise HTTPException(401, "invalid signature")
+    # Parsed from the signed bytes. request.form() would also need python-multipart.
+    form = dict(parse_qsl(body.decode("utf-8", errors="replace"), keep_blank_values=True))
     command = form.get("command", "")
     text = form.get("text", "")
     user = form.get("user_name") or form.get("user_id", "unknown")
@@ -385,6 +403,22 @@ async def slack_command(request: Request):
         )
 
     return _slack_response(f"Unknown command: {command}")
+
+
+_SLACK_MAX_AGE_SECONDS = 300
+
+
+def _valid_slack_signature(secret: str, body: bytes, timestamp: str, signature: str) -> bool:
+    """Slack's v0 scheme: HMAC-SHA256 over `v0:<timestamp>:<raw body>` with the signing secret."""
+    try:
+        age = abs(time.time() - int(timestamp))
+    except (ValueError, OverflowError):
+        return False
+    if age > _SLACK_MAX_AGE_SECONDS:
+        return False
+    base = b"v0:" + timestamp.encode() + b":" + body
+    expected = "v0=" + hmac.new(secret.encode(), base, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature.encode(), expected.encode())
 
 
 def _slack_response(text: str) -> JSONResponse:

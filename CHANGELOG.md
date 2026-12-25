@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Security
+- `POST /slack/command` verifies Slack's request signature. **Set `SLACK_SIGNING_SECRET` before upgrading:** without it the route answers 503. A missing, wrong or stale signature gets 401. Before, no signature was checked. The route also no longer needs `python-multipart`, which the `war` extra does not install, so on such an install every command returned 500. The other war API routes still have no authentication.
+
 ### Added
 - `examples/game-day/postmortem-draft.md`, `postmortem-template.md` and `postmortem.md`: the postmortem drafter's output for the game-day timeline, the template a finished blameless postmortem fills, and a filled example. A test pins the draft to the drafter's output.
 - `examples/game-day/`: a scripted payments-db outage. `replay.py` (standard library only) fires an Alertmanager alert against a running war API, repeats it to show the dedupe, moves the incident `open` to `active` to `resolved`, tries two illegal moves (expects 409), and writes the timeline as markdown. It exits non-zero on the first unexpected HTTP status.
