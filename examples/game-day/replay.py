@@ -52,24 +52,6 @@ ALERT = {
     ],
 }
 
-# Column order of `SELECT *` on `incidents`, as in examples/k8s/war-api/postgres-schema.sql.
-# GET /incident/<id> has no column names, so the API returns them as col_0, col_1, ...
-INCIDENT_COLUMNS = (
-    "id",
-    "source",
-    "state",
-    "title",
-    "summary",
-    "severity",
-    "affected_service",
-    "declared_by",
-    "created_at",
-    "resolved_at",
-    "version",
-    "alert_fingerprint",
-)
-
-
 class ReplayError(RuntimeError):
     """A step returned a different HTTP status than the exercise expects."""
 
@@ -146,7 +128,7 @@ def run(call: Call, token: str) -> str:
 
 def render_timeline(detail: dict) -> str:
     """Markdown timeline from GET /incident/<id>. The API lists events newest first."""
-    inc = {name: detail["incident"].get(f"col_{i}") for i, name in enumerate(INCIDENT_COLUMNS)}
+    inc = detail["incident"]
     lines = [
         f"# Timeline: {inc['title']}",
         "",
@@ -157,8 +139,9 @@ def render_timeline(detail: dict) -> str:
         "| Time | Actor | Event |",
         "|---|---|---|",
     ]
-    for event in sorted(detail["events"], key=lambda e: str(e["col_3"])):
-        etype, actor, payload, ts = event["col_0"], event["col_1"], event["col_2"], event["col_3"]
+    for event in sorted(detail["events"], key=lambda e: str(e["created_at"])):
+        etype, actor, payload = event["event_type"], event["actor"], event["payload"]
+        ts = event["created_at"]
         if etype == "state_change":
             text = f"state -> {payload.get('new_state')}"
         elif etype == "chat":
