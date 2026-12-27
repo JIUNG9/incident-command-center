@@ -106,32 +106,32 @@ async def create_incident(req: CreateIncidentRequest):
 
 @app.get("/incident")
 async def list_incidents(state: str | None = None, limit: int = 50):
-    rows = _query(
+    rows = _query_dicts(
         """SELECT id, source, state, title, severity, affected_service,
                   declared_by, created_at, resolved_at
            FROM incidents
-           WHERE (%s IS NULL OR state = %s)
+           WHERE (%s::text IS NULL OR state = %s)
            ORDER BY created_at DESC LIMIT %s""",
         (state, state, limit),
     )
-    return {"incidents": [_row_to_dict(r) for r in rows]}
+    return {"incidents": rows}
 
 
 @app.get("/incident/{incident_id}")
 async def get_incident(incident_id: str):
-    rows = _query("SELECT * FROM incidents WHERE id = %s", (incident_id,))
+    rows = _query_dicts("SELECT * FROM incidents WHERE id = %s", (incident_id,))
     if not rows:
         raise HTTPException(404, "incident not found")
-    preload = _query("SELECT * FROM incident_preload WHERE incident_id = %s", (incident_id,))
-    events = _query(
+    preload = _query_dicts("SELECT * FROM incident_preload WHERE incident_id = %s", (incident_id,))
+    events = _query_dicts(
         "SELECT event_type, actor, payload, created_at FROM incident_events "
         "WHERE incident_id = %s ORDER BY created_at DESC LIMIT 200",
         (incident_id,),
     )
     return {
-        "incident": _row_to_dict(rows[0]),
-        "preload": _row_to_dict(preload[0]) if preload else None,
-        "events": [_row_to_dict(e) for e in events],
+        "incident": rows[0],
+        "preload": preload[0] if preload else None,
+        "events": events,
     }
 
 
@@ -430,15 +430,29 @@ def _slack_response(text: str) -> JSONResponse:
 # ---------------------------------------------------------------------------
 
 def _query(sql: str, params: tuple = ()) -> list[tuple]:
+    return _fetch(sql, params)[1]
+
+
+def _query_dicts(sql: str, params: tuple = ()) -> list[dict]:
+    """Rows keyed by column name, plus the positional `col_N` keys older clients read."""
+    names, rows = _fetch(sql, params)
+    return [
+        {**{f"col_{i}": v for i, v in enumerate(row)}, **dict(zip(names, row, strict=True))}
+        for row in rows
+    ]
+
+
+def _fetch(sql: str, params: tuple) -> tuple[list[str], list[tuple]]:
     import psycopg
     if not POSTGRES_DSN:
-        return []
+        return [], []
     with psycopg.connect(POSTGRES_DSN) as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         try:
-            return cur.fetchall()
+            rows = cur.fetchall()
         except psycopg.ProgrammingError:
-            return []
+            return [], []
+        return [column.name for column in cur.description], rows
 
 
 def _execute(sql: str, params: tuple = ()) -> None:
@@ -448,10 +462,3 @@ def _execute(sql: str, params: tuple = ()) -> None:
     with psycopg.connect(POSTGRES_DSN) as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         conn.commit()
-
-
-def _row_to_dict(row) -> dict:
-    """Best-effort row→dict. Returns positional indices if names unknown."""
-    if hasattr(row, "_asdict"):
-        return row._asdict()
-    return {f"col_{i}": v for i, v in enumerate(row)}

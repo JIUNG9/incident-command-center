@@ -61,42 +61,28 @@ def test_run_fails_when_an_illegal_move_is_accepted() -> None:
         replay.run(api, "tok")
 
 
-def test_timeline_is_oldest_first_and_reads_positional_columns() -> None:
-    # GET /incident/<id> returns events newest first and rows as col_N, in schema order.
-    incident = dict(
-        zip(
-            (f"col_{i}" for i in range(len(replay.INCIDENT_COLUMNS))),
-            (
-                "inc1",
-                "auto",
-                "resolved",
-                "CheckoutErrorRate: 5xx",
-                "",
-                "critical",
-                "checkout",
-                "alertmanager",
-                "2026-01-01T12:00:00+00:00",
-                None,
-                3,
-                "fp",
-            ),
-            strict=True,
-        )
-    )
+def test_timeline_is_oldest_first_and_reads_named_columns() -> None:
+    # GET /incident/<id> returns events newest first.
     detail = {
-        "incident": incident,
+        "incident": {
+            "id": "inc1",
+            "title": "CheckoutErrorRate: 5xx",
+            "state": "resolved",
+            "severity": "critical",
+            "affected_service": "checkout",
+        },
         "events": [
             {
-                "col_0": "state_change",
-                "col_1": "alice",
-                "col_2": {"new_state": "resolved"},
-                "col_3": "2026-01-01T12:09:00+00:00",
+                "event_type": "state_change",
+                "actor": "alice",
+                "payload": {"new_state": "resolved"},
+                "created_at": "2026-01-01T12:09:00+00:00",
             },
             {
-                "col_0": "chat",
-                "col_1": "bob",
-                "col_2": {"text": "a | b"},
-                "col_3": "2026-01-01T12:05:00+00:00",
+                "event_type": "chat",
+                "actor": "bob",
+                "payload": {"text": "a | b"},
+                "created_at": "2026-01-01T12:05:00+00:00",
             },
         ],
     }

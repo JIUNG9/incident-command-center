@@ -72,4 +72,4 @@ To regenerate the draft after changing the drafter, call `_compose_markdown("gam
 kill %1; docker rm -f gameday-pg
 ```
 
-`GET /incident/<id>` returns rows without column names. `replay.py` reads `incidents` columns by position (`INCIDENT_COLUMNS`), so a schema change needs the same edit there. `tests/test_game_day_replay.py` covers the step order, the strict status check and the timeline order.
+`replay.py` reads the incident and event fields by column name, so it needs an API that returns them. `tests/test_game_day_replay.py` covers the step order, the strict status check and the timeline order.
