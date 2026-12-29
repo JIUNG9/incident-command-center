@@ -4,6 +4,7 @@
 
 ### Security
 - `POST /slack/command` verifies Slack's request signature. **Set `SLACK_SIGNING_SECRET` before upgrading:** without it the route answers 503. A missing, wrong or stale signature gets 401. Before, no signature was checked. The route also no longer needs `python-multipart`, which the `war` extra does not install, so on such an install every command returned 500. The other war API routes still have no authentication.
+- `SECURITY.md` links to this repository's advisory page and lists which HTTP routes check a credential. `docs/SECURITY.md` is removed: it described signed compliance attestations from a `vigil score --sign` command that does not exist.
 
 ### Added
 - `GET /incident` and `GET /incident/<id>` rows carry column names (`id`, `title`, `state`, `event_type`, ...). The positional `col_N` keys are still returned. `examples/game-day/replay.py` reads the names, so run it against this version of the API or newer.
