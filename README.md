@@ -105,7 +105,7 @@ vigil ask "How do I rotate the auth-server EKS node group safely?"
 
 `vigil init` indexes the brain into `.vigil-cache/vault.sqlite`. `vigil ask` needs Ollama running locally (see Flow B below). The war-room API needs the `war` extra, a Postgres database and `POSTGRES_DSN`.
 
-> **About the rename**: the project was **teammate** (v0.10 to v4.0.0), **Vigil** from 5.0.0, and is **incident-command-center** since 2026-08. Repo history: `JIUNG9/teammate`, `JIUNG9/incident-command-center`, `JIUNG9/incident-command-center`, `JIUNG9/incident-command-center`. GitHub redirects the old URLs. The CLI is still `vigil`, the PyPI package is still `vigil-devsecops`, and the legacy `TEAMMATE_*` environment variables still work (see Configuration). The rename story is in [docs/series-7/](docs/series-7/).
+> **About the rename**: the project was **teammate** (up to v4.0.0), **Vigil** from 5.0.0, and is **incident-command-center** since 2026-08. Earlier repo names: `JIUNG9/teammate`, `JIUNG9/vigil`, `JIUNG9/devsecops-command-center`. GitHub redirects the old URLs. The CLI is still `vigil`, the package name in `pyproject.toml` is still `vigil-devsecops`, and the legacy `TEAMMATE_*` environment variables still work (see Configuration). The teammate to Vigil rename is described in [docs/series-7/08-rename-and-cutover.md](docs/series-7/08-rename-and-cutover.md).
 
 ## Design notes
 
@@ -692,37 +692,34 @@ Settings that used to start with `TEAMMATE_` now start with `VIGIL_` (for exampl
 ## Project structure
 
 ```
-vigil/
+incident-command-center/
   src/vigil/
     cli.py                   ← `vigil` entry point
     brain.py                 ← read-only Brain over a team-brain repo
     init.py                  ← scaffold + init orchestrators
     mcp_server.py            ← JSON-RPC MCP server
     socket_listener.py       ← Slack Socket Mode WebSocket (vigil agent listen)
-    rag/
-      ollama.py              ← Ollama HTTP client
-      index.py               ← sqlite-vec indexer
-      ask.py                 ← retrieve + LLM stream
-      gbrain.py              ← gbrain compatibility shim
+    war/                     ← incident API, state machine, postmortem drafter
+    importers/               ← Jira, Confluence, GitHub, Slack → markdown, redacted
+    rag/                     ← Ollama client, sqlite-vec index, ask, gbrain shim
+    mttd/                    ← rule and similarity detection
+    agent/                   ← scheduled routines (digests, syncs, PR drafts)
+    chat_api/                ← FastAPI app: /search, /ask, /feed, /healthz
+    indexer/                 ← cluster-side indexer
+    client_agent/            ← war-room join, leave and status client
+    providers/               ← LLM provider interface
   templates/team-brain-skeleton/   ← bundled team-brain template
-  hooks/
-    pre-push                 ← raw bash, optional
-    pre-tool-use-guardrail.sh ← Claude Code PreToolUse hook, optional
-  skills/
-    init-vigil/SKILL.md   ← `/init-vigil` skill
-    ask-vault/SKILL.md       ← `/ask-vault` skill
+  clients/local-agent/       ← shell scripts that sync the brain to a laptop
+  hooks/                     ← pre-push and Claude Code PreToolUse guardrail
+  skills/                    ← `init-vigil` and `ask-vault` skills
   .claude-plugin/plugin.json
-  .github/workflows/
-    ci.yml
-    oss-hygiene.yml
+  .github/workflows/         ← ci, oss-hygiene, publish, release
   tests/                     ← pytest suite
-  docs/
-    OSS_HYGIENE.md
-    QUICKSTART.md
-  README.md
-  pyproject.toml
-  LICENSE
+  docs/                      ← guides; `series-7/` is the write-up series
+  examples/                  ← k8s and infra samples, game day, web app
 ```
+
+The tree lists the main directories and only some of the top-level modules in `src/vigil/`.
 
 ---
 
