@@ -3,8 +3,6 @@
 > A self-hosted incident API with a war-room state machine, a git-backed incident corpus that humans ratify, and a postmortem drafter. It runs inside your network and needs no SaaS account.
 
 [![CI](https://github.com/JIUNG9/incident-command-center/actions/workflows/ci.yml/badge.svg)](https://github.com/JIUNG9/incident-command-center/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/vigil-devsecops.svg)](https://pypi.org/project/vigil-devsecops/)
-[![Python](https://img.shields.io/pypi/pyversions/vigil-devsecops.svg)](https://pypi.org/project/vigil-devsecops/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## What it does
@@ -96,8 +94,10 @@ An engineer edits and publishes the page. The Lessons section is left as a place
 
 ## Quickstart
 
+Vigil needs Python 3.11 or newer. It is not on PyPI, so install it from GitHub.
+
 ```
-pip install vigil-devsecops
+pip install "vigil-devsecops @ git+https://github.com/JIUNG9/incident-command-center"
 vigil scaffold ~/team-brain --team-name "<your-team>"   # team lead, once
 cd ~/team-brain && vigil init                             # each engineer, once per laptop
 vigil ask "How do I rotate the auth-server EKS node group safely?"
@@ -162,9 +162,7 @@ You're setting up the brain for your team. You'll do this once for the org.
 **1. Install Vigil.**
 
 ```bash
-pip install vigil-devsecops
-# or, if your team already uses Claude Code's plugin marketplace:
-claude plugin install JIUNG9/incident-command-center
+pip install "vigil-devsecops @ git+https://github.com/JIUNG9/incident-command-center"
 ```
 
 **2. Scaffold an empty team-brain directory.**
@@ -242,9 +240,7 @@ curl -fsSL https://claude.ai/install.sh | sh
 **2. Install Vigil.**
 
 ```bash
-pip install vigil-devsecops
-# or via the Claude Code plugin marketplace:
-claude plugin install JIUNG9/incident-command-center
+pip install "vigil-devsecops @ git+https://github.com/JIUNG9/incident-command-center"
 ```
 
 **3. Clone the team-brain repo.**
@@ -557,7 +553,7 @@ Slack workspace ──WebSocket (outbound)──▶ vigil-event-listener
 
 ```bash
 # Install with Socket Mode dependencies
-pip install 'vigil-devsecops[listen]'
+pip install "vigil-devsecops[listen] @ git+https://github.com/JIUNG9/incident-command-center"
 
 # Set tokens once (see docs/SOCKET-MODE.md for Slack app setup)
 export SLACK_APP_TOKEN="xapp-..."
