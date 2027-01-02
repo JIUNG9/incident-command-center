@@ -47,7 +47,9 @@ class RuleLayer:
         try:
             import yaml
         except ImportError as exc:
-            raise RuntimeError("PyYAML required: pip install 'claude-vigil[mttd]'") from exc
+            raise RuntimeError('PyYAML required: '
+                'pip install "vigil-devsecops[mttd] @ git+https://github.com/JIUNG9/incident-command-center"'
+            ) from exc
 
         rules: list[WatchRule] = []
         if not self.dir.exists():

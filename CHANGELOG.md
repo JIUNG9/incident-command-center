@@ -24,6 +24,7 @@
 - The config dataclass `TeammateConfig` is now `VigilConfig` (`vigil.config`, no alias). `docs/series-7/` keeps the old name on purpose: it is a dated write-up of the project as `teammate`.
 
 ### Fixed
+- Install hints in `src/vigil/` name `vigil-devsecops` and install from the Git URL. Before, they named `claude-vigil`, an old package name.
 - `GET /incident` returned 500 against Postgres, with or without `?state=`: the server could not determine the type of the optional state parameter. It is now cast to `text`.
 - War-room participant selection counts recent committers only under paths where the service name is a whole path segment or the name of a Markdown file (`runbooks/checkout.md`). Before, service `checkout` also counted commits to `checkout-v2/` and `checkout-docs/`, and a service name with `*` matched other paths. Other files named after the service, such as `checkout.py`, no longer count, and a service name of `.` or `..` matches nothing.
 - War-room participant selection matches the service name against whole path segments of each CODEOWNERS pattern. Before, service `pay` got the owners of `services/payments/`, and the first matching line won. Now the last matching line wins, a rule for the service directory beats a rule below it, and a last line with no owners means none. Patterns that only contained the name inside a segment (`services/pay-v2/`, `pay.py`, `services/pay*/`) no longer match.

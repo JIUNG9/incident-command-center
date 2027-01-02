@@ -59,9 +59,9 @@ def _lazy_httpx():
     """Import ``httpx`` only on demand.
 
     ``httpx`` is in the ``[rag]`` optional extra, not the core install.
-    OSS users running ``pip install claude-vigil`` (no extras) get
+    OSS users running the package with no extras get
     keyword-only retrieval; the sync routines also gracefully say
-    "install claude-vigil[rag]" instead of crashing at import time.
+    "install the [rag] extra" instead of crashing at import time.
     """
     try:
         import httpx  # type: ignore[import-not-found]
@@ -70,7 +70,7 @@ def _lazy_httpx():
     except ImportError as exc:  # pragma: no cover — exercised when extras missing
         raise RuntimeError(
             "sync routines require the [rag] extra: "
-            "pip install 'claude-vigil[rag]'"
+            'pip install "vigil-devsecops[rag] @ git+https://github.com/JIUNG9/incident-command-center"'
         ) from exc
 
 

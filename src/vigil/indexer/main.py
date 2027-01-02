@@ -72,7 +72,9 @@ class Indexer:
         try:
             import httpx
         except ImportError as exc:
-            raise RuntimeError("httpx required: pip install 'claude-vigil[rag]'") from exc
+            raise RuntimeError('httpx required: '
+                'pip install "vigil-devsecops[rag] @ git+https://github.com/JIUNG9/incident-command-center"'
+            ) from exc
 
         # nomic-embed-text emits 768-dim vectors
         spec = {"vectors": {"size": 768, "distance": "Cosine"}}
