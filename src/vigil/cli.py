@@ -23,7 +23,9 @@ Subcommands:
                                  (mainly invoked by `/schedule` runners).
   vigil agent listen       — open a Slack Socket Mode WebSocket and trigger
                                  K8s Jobs for matching messages in real time.
-                                 Requires `pip install claude-vigil[listen]`.
+                                 Requires::
+
+                                   pip install "vigil-devsecops[listen] @ git+https://github.com/JIUNG9/incident-command-center"
   vigil memory-import      — harvest team-relevant facts from
                                  ``~/.claude/`` memory into a review draft.
                                  Default for every entry is SKIP — opt in

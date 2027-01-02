@@ -16,7 +16,7 @@ When an engineer joins a war-room, this package activates:
    blocked.
 
 Lifecycle:
-    pipx install claude-vigil-client
+    pip install "vigil-devsecops[client-agent] @ git+https://github.com/JIUNG9/incident-command-center"
     vigil war join <incident_id>     # activates hooks + MCP, exports env
     # ... work happens ...
     vigil war leave                  # deactivates everything

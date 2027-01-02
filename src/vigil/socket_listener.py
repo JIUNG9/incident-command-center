@@ -357,7 +357,8 @@ def run(poll_interval: int = 60, fail_on_disconnect: bool = True) -> int:
         from slack_sdk.socket_mode.request import SocketModeRequest
         from slack_sdk.socket_mode.response import SocketModeResponse
     except ImportError:
-        log.error("slack-sdk not installed. Run: pip install 'claude-vigil[listen]'")
+        log.error('slack-sdk not installed. Run: '
+                  'pip install "vigil-devsecops[listen] @ git+https://github.com/JIUNG9/incident-command-center"')
         return 1
 
     app_token = os.environ.get("SLACK_APP_TOKEN", "")   # xapp-...

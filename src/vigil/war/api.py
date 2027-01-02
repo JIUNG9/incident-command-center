@@ -33,7 +33,9 @@ try:
     from fastapi.responses import JSONResponse, StreamingResponse
     from pydantic import BaseModel
 except ImportError as exc:
-    raise RuntimeError("FastAPI required: pip install 'claude-vigil[war]'") from exc
+    raise RuntimeError('FastAPI required: '
+        'pip install "vigil-devsecops[war] @ git+https://github.com/JIUNG9/incident-command-center"'
+    ) from exc
 
 log = logging.getLogger(__name__)
 
